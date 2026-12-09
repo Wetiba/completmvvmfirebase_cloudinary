@@ -11,19 +11,17 @@ import com.google.firebase.database.FirebaseDatabase
 import com.were.myfirstapp.model.Product
 import com.were.myfirstapp.navigation.ROUTE_DASHBOARD
 import com.were.myfirstapp.navigation.ROUTE_VIEW_PRODUCTS
+import com.were.myfirstapp.network.RetrofitClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.InputStream
 
 class ProductViewModel: ViewModel(){
-    val cloudinaryurl="https://api.cloudinary.com/v1_1/dpb55u4fy/image/upload"
     val uploadPreset="app_image"
 
     private val _products = mutableStateListOf<Product>()
@@ -60,23 +58,20 @@ class ProductViewModel: ViewModel(){
         }
     }
 
-    fun uploadtocloudinary(context: Context, uri: Uri): String{
+    suspend fun uploadtocloudinary(context: Context, uri: Uri): String {
         val contentResolver = context.contentResolver
         val inputStream: InputStream? = contentResolver.openInputStream(uri)
         val fileByte = inputStream?.readBytes() ?: throw Exception("Image failed to read")
-        val requestBody = MultipartBody.Builder().setType(MultipartBody.FORM)
-            .addFormDataPart("file","image.jpg",
-                RequestBody.create("image/*".toMediaTypeOrNull(),
-                    fileByte))
-            .addFormDataPart("upload_preset",uploadPreset).build()
 
-        val request = Request.Builder().url(cloudinaryurl).post(requestBody).build()
-        val response = OkHttpClient().newCall(request).execute()
-        if (!response.isSuccessful) throw Exception("Upload failed")
-        val responseBody = response.body?.string()
-        val secureUrl = Regex("\"secure_url\":\"(.*?)\"")
-            .find(responseBody ?: "")?.groupValues?.get(1)
-        return secureUrl ?: throw Exception("Failed to get image url")
+        val fileRequestBody = fileByte.toRequestBody("image/*".toMediaTypeOrNull())
+        val filePart = MultipartBody.Part.createFormData("file", "image.jpg", fileRequestBody)
+
+        val presetRequestBody = uploadPreset.toRequestBody("text/plain".toMediaTypeOrNull())
+
+        val response = RetrofitClient.cloudinaryApi.uploadImage(filePart, presetRequestBody)
+        if (!response.isSuccessful) throw Exception("Upload failed: ${response.message()}")
+
+        return response.body()?.secure_url ?: throw Exception("Failed to get image url")
     }
 
     fun fetchProducts(context: Context){

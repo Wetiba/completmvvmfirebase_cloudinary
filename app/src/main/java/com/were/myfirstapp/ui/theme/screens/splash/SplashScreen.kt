@@ -23,13 +23,14 @@ import com.were.myfirstapp.navigation.ROUTE_DASHBOARD
 import com.were.myfirstapp.navigation.ROUTE_HOME
 import com.were.myfirstapp.ui.theme.neworange
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 @SuppressLint("CoroutineCreationDuringComposition")
 @Composable
 fun SplashScreen(navController: NavController, authViewModel: AuthViewModel = viewModel()){
 
     LaunchedEffect(Unit) {
-        delay(2000)
+        delay(2000.milliseconds)
         if (authViewModel.isUserLoggedIn()) {
             navController.navigate(ROUTE_DASHBOARD) {
                 popUpTo(navController.graph.startDestinationId) { inclusive = true }
